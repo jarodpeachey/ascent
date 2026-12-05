@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Every design token comes from theme.config.json (injected as CSS variables
+  by src/theme/themeVars.js). Change values there — or in the local theme
+  dashboard — never here.
+*/
+@theme inline {
+  --color-bg: var(--c-background);
+  --color-surface: var(--c-surface);
+  --color-surface-muted: var(--c-surface-muted);
+  --color-line: var(--c-border);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-text-muted);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-primary-text);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-rose: var(--c-rose);
+  --color-taupe: var(--c-taupe);
+
+  --font-heading: var(--t-font-heading);
+  --font-body: var(--t-font-body);
+
+  --spacing: var(--t-spacing);
+  --spacing-control: var(--t-control);
+  --spacing-control-sm: var(--t-control-sm);
+  --spacing-screen: var(--t-screen-pad);
+
+  --radius-sm: var(--t-radius-sm);
+  --radius-md: var(--t-radius-md);
+  --radius-lg: var(--t-radius-lg);
+  --radius-full: var(--t-radius-full);
+
+  --shadow-card: var(--t-shadow-card);
+  --shadow-raised: var(--t-shadow-raised);
+}
+
+@utility border-theme {
+  border-width: var(--t-border);
+  border-color: var(--c-border);
+}
+
+@utility eyebrow {
+  font-family: var(--t-font-heading);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--t-eyebrow-tracking);
+  text-transform: uppercase;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-bg text-ink font-body antialiased;
+    font-size: var(--t-font-size);
+    overscroll-behavior-y: none;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+  input,
+  select,
+  textarea {
+    /* 16px+ stops iOS Safari zooming on focus */
+    font-size: max(16px, 1em);
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  button {
+    cursor: pointer;
+  }
+}

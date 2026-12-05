@@ -1,0 +1,9 @@
+node_modules
+dist
+.netlify
+.env*
+*.log
+.DS_Store
+
+# Local-only theme dashboard — never committed or deployed
+theme-dashboard/

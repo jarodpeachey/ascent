@@ -1,0 +1,67 @@
+{
+  "appIcon": "dumbbell",
+  "colors": {
+    "light": {
+      "background": "#F8F5EF",
+      "surface": "#FFFDF9",
+      "surfaceMuted": "#EFE8DD",
+      "border": "#E4DACC",
+      "text": "#3A2C24",
+      "textMuted": "#8C7B6D",
+      "primary": "#713F49",
+      "primaryText": "#F8F5EF",
+      "accent": "#A4AC99",
+      "accentSoft": "#E4E6DC",
+      "rose": "#D2BDBD",
+      "taupe": "#B5A393"
+    },
+    "dark": {
+      "background": "#1B1613",
+      "surface": "#241E1A",
+      "surfaceMuted": "#2F2721",
+      "border": "#3B312A",
+      "text": "#F3ECE2",
+      "textMuted": "#A6968A",
+      "primary": "#A35E6B",
+      "primaryText": "#FFF9F4",
+      "accent": "#A4AC99",
+      "accentSoft": "#2D3128",
+      "rose": "#5C4547",
+      "taupe": "#7D6E61"
+    }
+  },
+  "fonts": {
+    "heading": "Hanken Grotesk",
+    "body": "Inter",
+    "weights": [
+      300,
+      400,
+      500,
+      600,
+      700
+    ],
+    "baseSize": 15,
+    "eyebrowTracking": "0.22em"
+  },
+  "spacing": {
+    "unit": 4,
+    "screenPadding": 20,
+    "controlHeight": 44,
+    "controlHeightSm": 36
+  },
+  "radius": {
+    "sm": 10,
+    "md": 14,
+    "lg": 20,
+    "full": 999
+  },
+  "borders": {
+    "width": 1
+  },
+  "shadows": {
+    "card": "0 1px 2px rgba(58, 44, 36, 0.04), 0 6px 20px rgba(58, 44, 36, 0.05)",
+    "raised": "0 10px 30px rgba(113, 63, 73, 0.22)",
+    "darkCard": "0 1px 2px rgba(0, 0, 0, 0.3)",
+    "darkRaised": "0 10px 30px rgba(0, 0, 0, 0.45)"
+  }
+}
