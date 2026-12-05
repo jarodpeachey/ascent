@@ -1,8 +1,13 @@
-// Ascent API — one Netlify Function serving /api/*.
+// Ascent API — one Netlify Function serving /api/*. Data lives in Netlify Blobs:
+//   workouts            → the program: [{ id, name, focus, cycle, exercises: [{ id, name, weight, format }] }]
+//   settings            → { weeklyGoal, restTimer, restSeconds }
+//   sessions/<id>       → one completed workout: { id, workoutId, name, date, minutes,
+//                          exercises: [{ id, name, weight, format, reps, completedSets }] }
+// One key per completed workout, so two devices finishing workouts never overwrite each other.
 // Every route except /api/login needs the token issued for the passcode,
 // which is stored only in the APP_PASSCODE environment variable on Netlify.
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { getDatabase } from '@netlify/database'
+import { getStore } from '@netlify/blobs'
 
 export const config = { path: '/api/*' }
 
@@ -22,84 +27,50 @@ const authorized = (req) => {
   return Boolean(pass && token && same(token, tokenFor(pass)))
 }
 
-const num = (v) => Number(v)
+const store = () => getStore({ name: 'ascent', consistency: 'strong' })
+
+// ---------- clean incoming data ----------
+const cleanWorkouts = (workouts) =>
+  workouts.map((w) => ({
+    id: String(w.id),
+    name: String(w.name ?? ''),
+    focus: String(w.focus ?? ''),
+    cycle: Boolean(w.cycle),
+    exercises: (w.exercises ?? []).map((e) => ({
+      id: String(e.id),
+      name: String(e.name ?? ''),
+      weight: Number(e.weight) || 0,
+      format: e.format === '3x8' ? '3x8' : '3x12',
+    })),
+  }))
+
+const cleanSession = (s) => ({
+  id: String(s.id),
+  workoutId: s.workoutId ?? null,
+  name: String(s.name ?? ''),
+  date: new Date(s.date).toISOString(),
+  minutes: Math.round(Number(s.minutes) || 0),
+  exercises: (s.exercises ?? []).map((e) => ({
+    id: e.id ?? null,
+    name: String(e.name ?? ''),
+    weight: Number(e.weight) || 0,
+    format: String(e.format ?? ''),
+    reps: Number(e.reps) || 0,
+    completedSets: Number(e.completedSets) || 0,
+  })),
+})
 
 // ---------- reads ----------
 async function loadAll(db) {
-  const [workouts, exercises, sessions, sessionEx, settings] = await Promise.all([
-    db.sql`SELECT id, name, focus, cycle FROM workouts ORDER BY position`,
-    db.sql`SELECT id, workout_id, name, weight, format FROM exercises ORDER BY workout_id, position`,
-    db.sql`SELECT id, workout_id, name, completed_at, minutes FROM sessions ORDER BY completed_at DESC`,
-    db.sql`SELECT session_id, exercise_id, name, weight, format, reps, completed_sets FROM session_exercises ORDER BY session_id, position`,
-    db.sql`SELECT value FROM app_settings WHERE key = 'settings'`,
+  const [workouts, settings, { blobs }] = await Promise.all([
+    db.get('workouts', { type: 'json' }),
+    db.get('settings', { type: 'json' }),
+    db.list({ prefix: 'sessions/' }),
   ])
-  return {
-    workouts: workouts.map((w) => ({
-      ...w,
-      exercises: exercises
-        .filter((e) => e.workout_id === w.id)
-        .map((e) => ({ id: e.id, name: e.name, weight: num(e.weight), format: e.format })),
-    })),
-    history: sessions.map((s) => ({
-      id: s.id,
-      workoutId: s.workout_id,
-      name: s.name,
-      date: new Date(s.completed_at).toISOString(),
-      minutes: s.minutes,
-      exercises: sessionEx
-        .filter((e) => e.session_id === s.id)
-        .map((e) => ({ id: e.exercise_id, name: e.name, weight: num(e.weight), format: e.format, reps: e.reps, completedSets: e.completed_sets })),
-    })),
-    settings: settings[0]?.value ?? null,
-  }
+  const history = (await Promise.all(blobs.map((b) => db.get(b.key, { type: 'json' })))).filter(Boolean)
+  history.sort((a, b) => (a.date < b.date ? 1 : -1)) // newest first
+  return { workouts: workouts ?? [], history, settings: settings ?? null }
 }
-
-// ---------- writes ----------
-async function inTransaction(db, fn) {
-  const client = await db.pool.connect()
-  try {
-    await client.query('BEGIN')
-    await fn(client)
-    await client.query('COMMIT')
-  } catch (e) {
-    await client.query('ROLLBACK')
-    throw e
-  } finally {
-    client.release()
-  }
-}
-
-// Replace the whole program (small: a handful of workouts).
-const saveWorkouts = (db, workouts) =>
-  inTransaction(db, async (c) => {
-    await c.query('DELETE FROM workouts') // cascades to exercises
-    for (const [i, w] of workouts.entries()) {
-      await c.query('INSERT INTO workouts (id, position, name, focus, cycle) VALUES ($1, $2, $3, $4, $5)', [
-        w.id, i, String(w.name), String(w.focus ?? ''), Boolean(w.cycle),
-      ])
-      for (const [j, e] of (w.exercises ?? []).entries()) {
-        await c.query('INSERT INTO exercises (id, workout_id, position, name, weight, format) VALUES ($1, $2, $3, $4, $5, $6)', [
-          e.id, w.id, j, String(e.name), Number(e.weight) || 0, e.format === '3x8' ? '3x8' : '3x12',
-        ])
-      }
-    }
-  })
-
-// Idempotent: re-sending the same session (offline retry) is a no-op.
-const saveSession = (db, s) =>
-  inTransaction(db, async (c) => {
-    const { rowCount } = await c.query(
-      'INSERT INTO sessions (id, workout_id, name, completed_at, minutes) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING',
-      [s.id, s.workoutId ?? null, String(s.name), new Date(s.date), Math.round(Number(s.minutes) || 0)],
-    )
-    if (!rowCount) return
-    for (const [i, e] of (s.exercises ?? []).entries()) {
-      await c.query(
-        'INSERT INTO session_exercises (session_id, position, exercise_id, name, weight, format, reps, completed_sets) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-        [s.id, i, e.id ?? null, String(e.name), Number(e.weight) || 0, String(e.format ?? ''), Number(e.reps) || 0, Number(e.completedSets) || 0],
-      )
-    }
-  })
 
 // ---------- router ----------
 export default async (req) => {
@@ -119,33 +90,35 @@ export default async (req) => {
     }
 
     if (!authorized(req)) return json({ error: 'Unauthorized' }, 401)
-    const db = getDatabase()
+    const db = store()
 
     if (route === 'data' && method === 'GET') return json(await loadAll(db))
 
     if (route === 'workouts' && method === 'PUT') {
       const { workouts } = await req.json()
       if (!Array.isArray(workouts)) return json({ error: 'workouts must be an array' }, 400)
-      await saveWorkouts(db, workouts)
+      await db.setJSON('workouts', cleanWorkouts(workouts))
       return json({ ok: true })
     }
 
     if (route === 'settings' && method === 'PUT') {
       const { settings } = await req.json()
-      await db.sql`INSERT INTO app_settings (key, value, updated_at) VALUES ('settings', ${JSON.stringify(settings ?? {})}::jsonb, now())
-                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`
+      const { weeklyGoal, restTimer, restSeconds } = settings ?? {}
+      await db.setJSON('settings', { weeklyGoal: Number(weeklyGoal) || 4, restTimer: Boolean(restTimer), restSeconds: Number(restSeconds) || 90 })
       return json({ ok: true })
     }
 
     if (route === 'sessions' && method === 'POST') {
       const { session } = await req.json()
-      if (!session?.id) return json({ error: 'session.id required' }, 400)
-      await saveSession(db, session)
+      if (!/^[\w-]{1,64}$/.test(String(session?.id ?? ''))) return json({ error: 'valid session.id required' }, 400)
+      // onlyIfNew: re-sending the same workout (offline retry) is a no-op
+      await db.setJSON(`sessions/${session.id}`, cleanSession(session), { onlyIfNew: true })
       return json({ ok: true })
     }
 
     if (route === 'sessions' && method === 'DELETE') {
-      await db.sql`DELETE FROM sessions`
+      const { blobs } = await db.list({ prefix: 'sessions/' })
+      await Promise.all(blobs.map((b) => db.delete(b.key)))
       return json({ ok: true })
     }
 

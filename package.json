@@ -9,7 +9,7 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "@netlify/database": "^2.0.4",
+    "@netlify/blobs": "^11.1.12",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

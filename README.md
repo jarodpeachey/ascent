@@ -18,22 +18,20 @@ npm run build      # production build in /dist
 Open the site in **Safari** → Share → **Add to Home Screen**. It opens full-screen like a
 native app.
 
-## Sync (Netlify Database)
+## Sync (Netlify Blobs)
 
 Workouts, exercises, settings and every completed workout (with the weight used per
-exercise) are stored in Netlify Database and synced across devices.
+exercise) are stored in Netlify Blobs and synced across devices.
 
 - The app is locked by a passcode stored **only** in the `APP_PASSCODE` environment
   variable on Netlify (never in this repo). Change it in Netlify → Project configuration →
-  Environment variables; that signs out every device.
+  Environment variables, then redeploy; that signs out every device.
 - Each device keeps a local copy, so the app works offline; changes queue up and send
   when the server is reachable (`src/lib/api.js`, `src/store/useSync.js`).
 - API: `netlify/functions/api.mjs` (`/api/login`, `/api/data`, `/api/workouts`,
-  `/api/settings`, `/api/sessions`).
-- Schema: `netlify/database/migrations/` — applied automatically on deploy. Add a new
-  numbered folder for schema changes; never edit an applied one.
-- Local: `npm run dev` runs the functions and a local database (via `@netlify/vite-plugin`).
-  Apply migrations locally with `netlify database migrations apply`.
+  `/api/settings`, `/api/sessions`). Blob store `ascent`: `workouts`, `settings`,
+  `sessions/<id>` (one entry per completed workout).
+- Local: `npm run dev` runs the function with local blob storage (via `@netlify/vite-plugin`).
 
 ## Theming
 
