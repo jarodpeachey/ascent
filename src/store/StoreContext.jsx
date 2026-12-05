@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { defaultWorkouts, makeId } from '../data/defaultWorkouts.js'
 import { buildSteps, formatOf } from '../lib/workout.js'
+import { enqueue, lock } from '../lib/api.js'
+import { useSync } from './useSync.js'
 
-// All app data lives in localStorage on the device — no account needed.
+// Data is kept on the device (works offline) and synced to Netlify Database
+// by useSync once the passcode has been entered.
 const DATA_KEY = 'ascent:data'
 const SETTINGS_KEY = 'ascent:settings'
 
@@ -38,6 +41,8 @@ export function StoreProvider({ children }) {
 
   const setSettings = (patch) => setSettingsState((s) => ({ ...s, ...patch }))
 
+  const syncStatus = useSync({ data, setData, settings, setSettingsState })
+
   const updateSession = (fn) => setData((d) => (d.session ? { ...d, session: fn(d.session) } : d))
 
   const actions = {
@@ -58,7 +63,10 @@ export function StoreProvider({ children }) {
 
     deleteWorkout: (id) => setData((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) })),
     resetWorkouts: () => setData((d) => ({ ...d, workouts: defaultWorkouts() })),
-    clearHistory: () => setData((d) => ({ ...d, history: [] })),
+    clearHistory: () => {
+      setData((d) => ({ ...d, history: [] }))
+      enqueue('DELETE', 'sessions')
+    },
 
     // Override today's suggested workout (Home → Change).
     pickToday: (workoutId) => setData((d) => ({ ...d, todayPick: { date: todayKey(), workoutId } })),
@@ -111,27 +119,29 @@ export function StoreProvider({ children }) {
     cancelSession: () => setData((d) => ({ ...d, session: null })),
 
     // Saves the log and carries this session's weights forward into the workout.
-    finishSession: () =>
+    // The entry is built once, outside the state updater, so it gets one id
+    // and is uploaded exactly once.
+    finishSession: () => {
+      const s = data.session
+      if (!s) return
+      const done = s.steps.slice(0, s.index)
+      const entry = {
+        id: makeId(),
+        workoutId: s.workoutId,
+        name: s.name,
+        date: new Date().toISOString(),
+        minutes: Math.max(1, Math.round((Date.now() - new Date(s.startedAt)) / 60000)),
+        exercises: s.exercises.map((e, i) => ({
+          id: e.id,
+          name: e.name,
+          weight: e.weight,
+          format: e.format,
+          reps: formatOf(e).reps,
+          completedSets: done.filter((st) => st.ex === i).length,
+        })),
+      }
+      const carried = (x) => (x && !x.needsWeight ? x.weight : undefined)
       setData((d) => {
-        const s = d.session
-        if (!s) return d
-        const done = s.steps.slice(0, s.index)
-        const entry = {
-          id: makeId(),
-          workoutId: s.workoutId,
-          name: s.name,
-          date: new Date().toISOString(),
-          minutes: Math.max(1, Math.round((Date.now() - new Date(s.startedAt)) / 60000)),
-          exercises: s.exercises.map((e, i) => ({
-            id: e.id,
-            name: e.name,
-            weight: e.weight,
-            format: e.format,
-            reps: formatOf(e).reps,
-            completedSets: done.filter((st) => st.ex === i).length,
-          })),
-        }
-        const carried = (x) => (x && !x.needsWeight ? x.weight : undefined)
         const workouts = d.workouts.map((w) =>
           w.id !== s.workoutId
             ? w
@@ -139,7 +149,12 @@ export function StoreProvider({ children }) {
         )
         // Finishing clears any manual pick so the rotation carries on from here.
         return { ...d, workouts, history: [entry, ...d.history], session: null, todayPick: null }
-      }),
+      })
+      enqueue('POST', 'sessions', { session: entry }, `session ${entry.id}`)
+    },
+
+    // Forget the passcode on this device (data stays on the device).
+    lockDevice: lock,
   }
 
   // Today's workout: a manual pick made today, otherwise the one after the last completed.
@@ -154,7 +169,7 @@ export function StoreProvider({ children }) {
     return workouts[(lastIdx + 1) % workouts.length]
   }, [data])
 
-  const value = { ...data, settings, setSettings, nextWorkout, ...actions }
+  const value = { ...data, settings, setSettings, nextWorkout, syncStatus, ...actions }
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 

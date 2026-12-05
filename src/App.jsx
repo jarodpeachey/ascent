@@ -1,4 +1,6 @@
 import { useRoute } from './lib/router.js'
+import { useStore } from './store/StoreContext.jsx'
+import Lock from './screens/Lock.jsx'
 import { TabBar } from './components/TabBar.jsx'
 import Home from './screens/Home.jsx'
 import Workouts from './screens/Workouts.jsx'
@@ -22,7 +24,10 @@ function resolve([a, b, c]) {
 }
 
 export default function App() {
-  const { tab, el, hideTabs } = resolve(useRoute())
+  const route = useRoute()
+  const { syncStatus } = useStore()
+  if (syncStatus === 'locked') return <Lock />
+  const { tab, el, hideTabs } = resolve(route)
   return (
     <>
       <main className="mx-auto min-h-dvh max-w-md px-screen pb-[calc(6rem+env(safe-area-inset-bottom))]">{el}</main>

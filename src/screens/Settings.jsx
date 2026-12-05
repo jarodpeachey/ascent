@@ -1,11 +1,18 @@
-import { Share } from 'lucide-react'
+import { Share, Cloud, CloudOff, RefreshCw } from 'lucide-react'
 import { useStore } from '../store/StoreContext.jsx'
 import { Button, Card, Eyebrow, ScreenHeader, Stepper, ToggleRow } from '../components/ui/index.js'
+
+const SYNC_LABEL = {
+  synced: 'All changes synced',
+  pending: 'Syncing…',
+  offline: 'Offline — changes are saved on this device and will sync later',
+  locked: 'Locked',
+}
 
 const clock = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} sec`)
 
 export default function Settings() {
-  const { settings, setSettings, resetWorkouts, clearHistory } = useStore()
+  const { settings, setSettings, resetWorkouts, clearHistory, syncStatus, lockDevice } = useStore()
 
   return (
     <>
@@ -41,6 +48,21 @@ export default function Settings() {
         </p>
       </Card>
 
+      <Eyebrow className="mb-2 mt-8">Sync</Eyebrow>
+      <Card className="flex min-h-control items-center gap-3 p-4">
+        {syncStatus === 'offline' ? (
+          <CloudOff size={20} strokeWidth={1.5} className="shrink-0 text-muted" />
+        ) : syncStatus === 'pending' ? (
+          <RefreshCw size={20} strokeWidth={1.5} className="shrink-0 animate-spin text-muted" />
+        ) : (
+          <Cloud size={20} strokeWidth={1.5} className="shrink-0 text-accent" />
+        )}
+        <p className="flex-1 text-sm">{SYNC_LABEL[syncStatus]}</p>
+        <Button variant="secondary" size="sm" onClick={() => confirm('Lock this device? You’ll need the passcode to open Ascent again.') && lockDevice()}>
+          Lock
+        </Button>
+      </Card>
+
       <Eyebrow className="mb-2 mt-8">Data</Eyebrow>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={() => confirm('Restore the 5 default workouts? Your edits will be lost.') && resetWorkouts()}>
@@ -50,7 +72,7 @@ export default function Settings() {
           Clear History
         </Button>
       </div>
-      <p className="mt-3 text-xs text-muted">Your workouts are saved on this device only.</p>
+      <p className="mt-3 text-xs text-muted">Workouts and history sync to your Ascent database. Clearing history deletes it everywhere.</p>
     </>
   )
 }
