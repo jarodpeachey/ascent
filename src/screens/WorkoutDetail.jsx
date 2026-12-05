@@ -1,12 +1,12 @@
 import { ChevronRight, Pencil } from 'lucide-react'
 import { useStore } from '../store/StoreContext.jsx'
 import { navigate } from '../lib/router.js'
-import { estimateMinutes, formatReps, formatWeight } from '../lib/workout.js'
-import { Button, Card, Eyebrow, ScreenHeader } from '../components/ui/index.js'
+import { estimateMinutes, formatOf, formatWeight } from '../lib/workout.js'
+import { Button, Card, Eyebrow, ScreenHeader, ToggleRow } from '../components/ui/index.js'
 import NotFound from './NotFound.jsx'
 
 export default function WorkoutDetail({ id }) {
-  const { workouts, startSession, session } = useStore()
+  const { workouts, startSession, session, saveWorkout } = useStore()
   const w = workouts.find((x) => x.id === id)
   if (!w) return <NotFound />
 
@@ -30,19 +30,25 @@ export default function WorkoutDetail({ id }) {
         {w.exercises.length} exercises · {estimateMinutes(w)} min
       </p>
 
-      <Card className="mt-6 divide-y divide-line px-4">
-        <div className="grid grid-cols-[1fr_4rem_3rem_3rem] gap-2 py-3 eyebrow text-muted">
+      <ToggleRow
+        className="mt-6"
+        title="Cycle"
+        hint="One set of each exercise, then back to the top."
+        checked={!!w.cycle}
+        onChange={(cycle) => saveWorkout({ ...w, cycle })}
+      />
+
+      <Card className="mt-3 divide-y divide-line px-4">
+        <div className="grid grid-cols-[1fr_4.5rem_4rem] gap-2 py-3 eyebrow text-muted">
           <span>Exercise</span>
           <span className="text-right">Weight</span>
-          <span className="text-right">Sets</span>
-          <span className="text-right">Reps</span>
+          <span className="text-right">Format</span>
         </div>
         {w.exercises.map((e) => (
-          <div key={e.id} className="grid min-h-control grid-cols-[1fr_4rem_3rem_3rem] items-center gap-2 py-2 tabular-nums">
+          <div key={e.id} className="grid min-h-control grid-cols-[1fr_4.5rem_4rem] items-center gap-2 py-2 tabular-nums">
             <span className="font-medium">{e.name}</span>
             <span className="text-right">{formatWeight(e.weight)}</span>
-            <span className="text-right">{e.sets}</span>
-            <span className="text-right">{formatReps(e)}</span>
+            <span className="text-right">{formatOf(e).label}</span>
           </div>
         ))}
       </Card>

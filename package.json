@@ -1,7 +1,7 @@
 {
-  "name": "the-strength-edit",
+  "name": "ascent",
   "version": "1.0.0",
-  "description": "The Strength Edit — a calm, full-body workout app",
+  "description": "Ascent — a calm, minimal full-body workout app",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

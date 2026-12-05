@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react'
 import { cx } from './cx.js'
 
 export function Toggle({ checked, onChange, label }) {
@@ -16,22 +15,15 @@ export function Toggle({ checked, onChange, label }) {
   )
 }
 
-// Square check used for sets. Sized to the control height for big tap targets.
-export function Checkbox({ checked, onChange, label, children, className }) {
+// Card row: title + hint on the left, switch on the right.
+export function ToggleRow({ title, hint, checked, onChange, className }) {
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'grid size-control shrink-0 place-items-center rounded-md text-sm font-medium tabular-nums transition',
-        checked ? 'bg-primary text-on-primary' : 'border-theme bg-surface text-muted',
-        className,
-      )}
-    >
-      {checked ? <Check size={18} strokeWidth={2.25} /> : children}
-    </button>
+    <div className={cx('flex min-h-control items-center gap-4 rounded-lg border-theme bg-surface p-4 shadow-card', className)}>
+      <div className="flex-1">
+        <p className="font-medium">{title}</p>
+        {hint && <p className="text-sm text-muted">{hint}</p>}
+      </div>
+      <Toggle checked={checked} onChange={onChange} label={title} />
+    </div>
   )
 }

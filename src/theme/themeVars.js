@@ -27,20 +27,15 @@ export function baseVars(theme) {
   }
 }
 
-export function shadowVars(theme, mode) {
-  const s = theme.shadows
-  return mode === 'dark'
-    ? { '--t-shadow-card': s.darkCard, '--t-shadow-raised': s.darkRaised }
-    : { '--t-shadow-card': s.card, '--t-shadow-raised': s.raised }
-}
+export const shadowVars = (theme) => ({
+  '--t-shadow-card': theme.shadows.card,
+  '--t-shadow-raised': theme.shadows.raised,
+})
 
 export function themeCss(theme) {
   const block = (sel, vars) =>
     `${sel}{${Object.entries(vars).map(([k, v]) => `${k}:${v};`).join('')}}`
-  return [
-    block(':root', { ...baseVars(theme), ...colorVars(theme.colors.light), ...shadowVars(theme, 'light') }),
-    block(':root.dark', { ...colorVars(theme.colors.dark), ...shadowVars(theme, 'dark') }),
-  ].join('\n')
+  return block(':root', { ...baseVars(theme), ...colorVars(theme.colors), ...shadowVars(theme) })
 }
 
 export function googleFontsUrl(theme) {

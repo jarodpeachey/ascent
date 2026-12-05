@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../store/StoreContext.jsx'
 import { goBack, replace } from '../lib/router.js'
 import { makeId } from '../data/defaultWorkouts.js'
-import { Button, Field, Input, ScreenHeader } from '../components/ui/index.js'
+import { Button, Field, Input, ScreenHeader, ToggleRow } from '../components/ui/index.js'
 import { ExerciseEditor } from '../components/ExerciseEditor.jsx'
 import NotFound from './NotFound.jsx'
 
@@ -25,7 +25,7 @@ export default function WorkoutEdit({ id }) {
   const add = () =>
     setDraft((d) => ({
       ...d,
-      exercises: [...d.exercises, { id: makeId(), name: '', weight: 0, sets: 3, reps: 10, type: 'reps' }],
+      exercises: [...d.exercises, { id: makeId(), name: '', weight: 0, format: '3x12' }],
     }))
 
   const save = () => {
@@ -54,6 +54,12 @@ export default function WorkoutEdit({ id }) {
         <Field label="Focus">
           <Input value={draft.focus} onChange={(e) => setDraft({ ...draft, focus: e.target.value })} />
         </Field>
+        <ToggleRow
+          title="Cycle"
+          hint="One set of each exercise, then back to the top."
+          checked={!!draft.cycle}
+          onChange={(cycle) => setDraft({ ...draft, cycle })}
+        />
       </div>
 
       <p className="eyebrow mb-3 mt-8 text-muted">Exercises</p>

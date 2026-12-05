@@ -1,22 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import theme from '../../theme.config.json'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { defaultWorkouts, makeId } from '../data/defaultWorkouts.js'
+import { buildSteps, formatOf } from '../lib/workout.js'
 
 // All app data lives in localStorage on the device — no account needed.
-const DATA_KEY = 'tse:data'
-const SETTINGS_KEY = 'tse:settings' // also read by the inline script in index.html
+const DATA_KEY = 'ascent:data'
+const SETTINGS_KEY = 'ascent:settings'
 
 const load = (key, fallback) => {
   try {
-    const v = JSON.parse(localStorage.getItem(key))
-    return v ?? fallback()
+    return JSON.parse(localStorage.getItem(key)) ?? fallback()
   } catch {
     return fallback()
   }
 }
 
 const freshData = () => ({ workouts: defaultWorkouts(), history: [], session: null })
-const defaultSettings = () => ({ mode: 'system', appIcon: theme.appIcon, weeklyGoal: 4 })
+const defaultSettings = () => ({ weeklyGoal: 4, restTimer: false, restSeconds: 90 })
 
 const StoreContext = createContext(null)
 
@@ -27,97 +26,97 @@ export function StoreProvider({ children }) {
   useEffect(() => localStorage.setItem(DATA_KEY, JSON.stringify(data)), [data])
   useEffect(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)), [settings])
 
-  // Light / dark mode
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)')
-    const apply = () =>
-      document.documentElement.classList.toggle(
-        'dark',
-        settings.mode === 'dark' || (settings.mode === 'system' && mq.matches),
-      )
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [settings.mode])
+  const setSettings = (patch) => setSettingsState((s) => ({ ...s, ...patch }))
 
-  // Home-screen icon (iOS reads apple-touch-icon when you "Add to Home Screen")
-  useEffect(() => {
-    document.getElementById('apple-touch-icon')?.setAttribute('href', `/icons/${settings.appIcon}-180.png`)
-    document.getElementById('favicon')?.setAttribute('href', `/icons/${settings.appIcon}.svg`)
-  }, [settings.appIcon])
+  const updateSession = (fn) => setData((d) => (d.session ? { ...d, session: fn(d.session) } : d))
 
-  const setSettings = useCallback((patch) => setSettingsState((s) => ({ ...s, ...patch })), [])
+  const actions = {
+    saveWorkout: (workout) =>
+      setData((d) => ({ ...d, workouts: d.workouts.map((w) => (w.id === workout.id ? workout : w)) })),
 
-  const actions = useMemo(
-    () => ({
-      saveWorkout: (workout) =>
-        setData((d) => ({ ...d, workouts: d.workouts.map((w) => (w.id === workout.id ? workout : w)) })),
+    addWorkout: () => {
+      const w = {
+        id: makeId(),
+        name: 'New Workout',
+        focus: 'Full body',
+        cycle: false,
+        exercises: [{ id: makeId(), name: 'New Exercise', weight: 0, format: '3x12' }],
+      }
+      setData((d) => ({ ...d, workouts: [...d.workouts, w] }))
+      return w.id
+    },
 
-      addWorkout: () => {
-        const w = {
-          id: makeId(),
-          name: 'New Workout',
-          focus: 'Full body',
-          exercises: [{ id: makeId(), name: 'New Exercise', weight: 0, sets: 3, reps: 10, type: 'reps' }],
+    deleteWorkout: (id) => setData((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) })),
+    resetWorkouts: () => setData((d) => ({ ...d, workouts: defaultWorkouts() })),
+    clearHistory: () => setData((d) => ({ ...d, history: [] })),
+
+    // ----- workout session -----
+    startSession: (workoutId) =>
+      setData((d) => {
+        const w = d.workouts.find((x) => x.id === workoutId)
+        if (!w) return d
+        const exercises = w.exercises.map((e) => ({ ...e }))
+        return {
+          ...d,
+          session: {
+            workoutId,
+            name: w.name,
+            cycle: !!w.cycle,
+            startedAt: new Date().toISOString(),
+            exercises,
+            steps: buildSteps(exercises, !!w.cycle),
+            index: 0, // current step
+            restEndsAt: null, // ISO time while the rest timer is showing
+          },
         }
-        setData((d) => ({ ...d, workouts: [...d.workouts, w] }))
-        return w.id
-      },
+      }),
 
-      deleteWorkout: (id) => setData((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) })),
+    // One weight per exercise — applies to every one of its sets.
+    setSessionWeight: (exIdx, weight) =>
+      updateSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === exIdx ? { ...e, weight } : e)) })),
 
-      resetWorkouts: () => setData((d) => ({ ...d, workouts: defaultWorkouts() })),
-      clearHistory: () => setData((d) => ({ ...d, history: [] })),
+    completeSet: () =>
+      updateSession((s) => {
+        const index = Math.min(s.index + 1, s.steps.length)
+        const rest = settings.restTimer && index < s.steps.length
+        return { ...s, index, restEndsAt: rest ? new Date(Date.now() + settings.restSeconds * 1000).toISOString() : null }
+      }),
 
-      startSession: (workoutId) =>
-        setData((d) => {
-          const w = d.workouts.find((x) => x.id === workoutId)
-          if (!w) return d
-          return {
-            ...d,
-            session: {
-              workoutId,
-              name: w.name,
-              startedAt: new Date().toISOString(),
-              exercises: w.exercises.map((e) => ({ ...e, done: Array(Number(e.sets)).fill(false) })),
-            },
-          }
-        }),
+    undoSet: () => updateSession((s) => ({ ...s, index: Math.max(0, s.index - 1), restEndsAt: null })),
+    endRest: () => updateSession((s) => ({ ...s, restEndsAt: null })),
+    addRest: (sec) =>
+      updateSession((s) => (s.restEndsAt ? { ...s, restEndsAt: new Date(new Date(s.restEndsAt).getTime() + sec * 1000).toISOString() } : s)),
 
-      updateSession: (fn) => setData((d) => (d.session ? { ...d, session: fn(d.session) } : d)),
+    cancelSession: () => setData((d) => ({ ...d, session: null })),
 
-      cancelSession: () => setData((d) => ({ ...d, session: null })),
-
-      // Saves the log and carries this session's weights/sets/reps forward
-      // into the workout, so next time starts where you left off.
-      finishSession: () =>
-        setData((d) => {
-          const s = d.session
-          if (!s) return d
-          const entry = {
-            id: makeId(),
-            workoutId: s.workoutId,
-            name: s.name,
-            date: new Date().toISOString(),
-            minutes: Math.max(1, Math.round((Date.now() - new Date(s.startedAt)) / 60000)),
-            exercises: s.exercises.map(({ done, ...e }) => ({ ...e, completedSets: done.filter(Boolean).length })),
-          }
-          const workouts = d.workouts.map((w) =>
-            w.id !== s.workoutId
-              ? w
-              : {
-                  ...w,
-                  exercises: w.exercises.map((e) => {
-                    const se = s.exercises.find((x) => x.id === e.id)
-                    return se ? { ...e, weight: se.weight, sets: se.sets, reps: se.reps } : e
-                  }),
-                },
-          )
-          return { workouts, history: [entry, ...d.history], session: null }
-        }),
-    }),
-    [],
-  )
+    // Saves the log and carries this session's weights forward into the workout.
+    finishSession: () =>
+      setData((d) => {
+        const s = d.session
+        if (!s) return d
+        const done = s.steps.slice(0, s.index)
+        const entry = {
+          id: makeId(),
+          workoutId: s.workoutId,
+          name: s.name,
+          date: new Date().toISOString(),
+          minutes: Math.max(1, Math.round((Date.now() - new Date(s.startedAt)) / 60000)),
+          exercises: s.exercises.map((e, i) => ({
+            name: e.name,
+            weight: e.weight,
+            format: e.format,
+            reps: formatOf(e).reps,
+            completedSets: done.filter((st) => st.ex === i).length,
+          })),
+        }
+        const workouts = d.workouts.map((w) =>
+          w.id !== s.workoutId
+            ? w
+            : { ...w, exercises: w.exercises.map((e) => ({ ...e, weight: s.exercises.find((x) => x.id === e.id)?.weight ?? e.weight })) },
+        )
+        return { workouts, history: [entry, ...d.history], session: null }
+      }),
+  }
 
   // Suggest the workout after the last one completed.
   const nextWorkout = useMemo(() => {

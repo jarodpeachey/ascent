@@ -2,7 +2,7 @@ import { Play, CalendarDays, Dumbbell, ChartColumn, User } from 'lucide-react'
 import { useStore } from '../store/StoreContext.jsx'
 import { navigate } from '../lib/router.js'
 import { estimateMinutes, greeting, startOfWeek } from '../lib/workout.js'
-import { Card, Eyebrow, ListRow, ProgressBar, Button } from '../components/ui/index.js'
+import { Card, ListRow, ProgressBar, Button } from '../components/ui/index.js'
 
 export default function Home() {
   const { nextWorkout, history, settings, session } = useStore()
@@ -12,13 +12,9 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-6 pt-[env(safe-area-inset-top)]">
-      <div className="flex items-start justify-between pt-5">
-        <p className="eyebrow leading-snug text-ink">
-          The
-          <br />
-          Strength Edit
-        </p>
-        <Button variant="ghost" icon={User} aria-label="Settings" className="-mr-3 -mt-2" onClick={() => navigate('/settings')} />
+      <div className="flex items-center justify-between pt-3">
+        <p className="eyebrow text-[13px] text-ink">Ascent</p>
+        <Button variant="ghost" icon={User} aria-label="Settings" className="-mr-3" onClick={() => navigate('/settings')} />
       </div>
 
       <div>

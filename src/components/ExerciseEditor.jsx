@@ -1,7 +1,9 @@
 import { ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
+import { FORMAT_OPTIONS } from '../lib/workout.js'
 import { Button, Card, Field, Input, NumberInput, SegmentedControl } from './ui/index.js'
 
-// One exercise in edit mode: name, then Weight / Sets / Reps on one aligned row.
+// One exercise in edit mode. Row 1: name + reorder. Row 2: weight, format, remove.
+// Every control is one control-height, so both rows line up edge to edge.
 export function ExerciseEditor({ exercise, onChange, onMove, onRemove, isFirst, isLast }) {
   const set = (patch) => onChange({ ...exercise, ...patch })
   return (
@@ -11,31 +13,14 @@ export function ExerciseEditor({ exercise, onChange, onMove, onRemove, isFirst, 
         <Button variant="secondary" icon={ChevronUp} disabled={isFirst} onClick={() => onMove(-1)} aria-label="Move up" />
         <Button variant="secondary" icon={ChevronDown} disabled={isLast} onClick={() => onMove(1)} aria-label="Move down" />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Field label="Weight lb">
+      <div className="flex items-end gap-2">
+        <Field label="Weight lb" className="w-24 shrink-0">
           <NumberInput value={exercise.weight} step={2.5} onChange={(weight) => set({ weight })} />
         </Field>
-        <Field label="Sets">
-          <NumberInput value={exercise.sets} min={1} onChange={(sets) => set({ sets })} />
+        <Field label="Format" className="flex-1">
+          <SegmentedControl value={exercise.format} onChange={(format) => set({ format })} options={FORMAT_OPTIONS} />
         </Field>
-        <Field label={exercise.type === 'time' ? 'Seconds' : 'Reps'}>
-          <NumberInput value={exercise.reps} min={1} onChange={(reps) => set({ reps })} />
-        </Field>
-      </div>
-      <div className="flex items-center gap-2">
-        <SegmentedControl
-          size="sm"
-          className="flex-1"
-          value={exercise.type}
-          onChange={(type) => set({ type })}
-          options={[
-            { value: 'reps', label: 'Reps' },
-            { value: 'time', label: 'Timed' },
-          ]}
-        />
-        <Button variant="danger" size="sm" icon={Trash2} onClick={onRemove}>
-          Remove
-        </Button>
+        <Button variant="danger" icon={Trash2} onClick={onRemove} aria-label="Remove exercise" />
       </div>
     </Card>
   )

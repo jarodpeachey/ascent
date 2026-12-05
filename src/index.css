@@ -1,7 +1,5 @@
 @import 'tailwindcss';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 /*
   Every design token comes from theme.config.json (injected as CSS variables
   by src/theme/themeVars.js). Change values there — or in the local theme
