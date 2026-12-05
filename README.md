@@ -1,6 +1,6 @@
 # Ascent
 
-A calm, minimal full-body workout app. Built with React + Tailwind CSS (v4) and Vite,
+A calm, minimal full-body workout app. Live at https://ascent-workout.netlify.app Built with React + Tailwind CSS (v4) and Vite,
 designed to be saved to an iPhone home screen.
 
 ## Run it
