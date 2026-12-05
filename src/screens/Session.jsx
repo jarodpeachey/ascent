@@ -3,7 +3,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-r
 import { useStore } from '../store/StoreContext.jsx'
 import { goBack, navigate, replace } from '../lib/router.js'
 import { formatOf, formatWeight } from '../lib/workout.js'
-import { Button, Eyebrow, ProgressBar, Stepper, cx } from '../components/ui/index.js'
+import { Button, Eyebrow, Input, ProgressBar, Stepper, cx } from '../components/ui/index.js'
 import { RestOverlay } from '../components/RestOverlay.jsx'
 
 // Live clock tick (once a second)
@@ -42,7 +42,7 @@ function StepRow({ exercise, step, total, muted }) {
           Set {step.set} of {total} · {formatOf(exercise).reps} reps
         </p>
       </div>
-      <span className="text-sm tabular-nums text-muted">{formatWeight(exercise.weight)}</span>
+      <span className="text-sm tabular-nums text-muted">{exercise.needsWeight ? 'New' : formatWeight(exercise.weight)}</span>
     </div>
   )
 }
@@ -57,7 +57,39 @@ function Collapsed({ icon: Icon, children }) {
   )
 }
 
-function CurrentCard({ exercise, step, total, onWeight }) {
+// First time doing an exercise: ask for the weight before the first set.
+function WeightPrompt({ exercise, onConfirm }) {
+  const [value, setValue] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    if (value !== '') onConfirm(Math.max(0, Number(value)))
+  }
+  return (
+    <form onSubmit={submit} className="mt-4">
+      <p className="eyebrow mb-1.5 opacity-80">First time · what weight are you using?</p>
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Input
+            autoFocus
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ''))}
+            placeholder={exercise.weight > 0 ? `e.g. ${exercise.weight}` : 'Weight'}
+            aria-label={`Weight for ${exercise.name}`}
+            className="border-transparent pr-10 tabular-nums"
+          />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">lb</span>
+        </div>
+        <Button type="submit" variant="inverse" disabled={value === ''}>Set</Button>
+      </div>
+      <button type="button" onClick={() => onConfirm(0)} className="mt-2 h-control-sm text-sm underline underline-offset-4 opacity-80">
+        No weight — bodyweight exercise
+      </button>
+    </form>
+  )
+}
+
+function CurrentCard({ exercise, step, total, onWeight, onConfirmWeight }) {
   return (
     <div className="shrink-0 rounded-lg bg-primary p-5 text-on-primary shadow-raised">
       <p className="text-xs opacity-80">
@@ -67,16 +99,22 @@ function CurrentCard({ exercise, step, total, onWeight }) {
       <p className="mt-1 text-sm opacity-80">
         {formatOf(exercise).reps} reps · {formatOf(exercise).label}
       </p>
-      <div className="mt-4">
-        <p className="eyebrow mb-1.5 opacity-80">Weight · every set</p>
-        <Stepper
-          value={Number(exercise.weight)}
-          step={5}
-          onChange={onWeight}
-          format={(v) => (v > 0 ? `${v} lb` : 'Bodyweight')}
-          className="border-transparent text-ink"
-        />
-      </div>
+      {exercise.needsWeight ? (
+        <WeightPrompt key={exercise.id} exercise={exercise} onConfirm={onConfirmWeight} />
+      ) : (
+        <div className="mt-4">
+          <p className="eyebrow mb-1.5 opacity-80">Weight · every set · tap to type</p>
+          <Stepper
+            editable
+            label={`Weight for ${exercise.name}`}
+            value={Number(exercise.weight)}
+            step={5}
+            onChange={onWeight}
+            format={(v) => (v > 0 ? `${v} lb` : 'Bodyweight')}
+            className="border-transparent text-ink"
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -84,7 +122,7 @@ function CurrentCard({ exercise, step, total, onWeight }) {
 export default function Session() {
   useNoScroll()
   const now = useNow()
-  const { session, setSessionWeight, completeSet, undoSet, endRest, addRest, finishSession, cancelSession } = useStore()
+  const { session, setSessionWeight, confirmWeight, completeSet, undoSet, endRest, addRest, finishSession, cancelSession } = useStore()
 
   // Auto-close the rest card when time is up.
   const restLeft = session?.restEndsAt ? Math.ceil((new Date(session.restEndsAt) - now) / 1000) : null
@@ -175,7 +213,7 @@ export default function Session() {
             })}
           </div>
 
-          <CurrentCard exercise={exercises[step.ex]} step={step} total={totalSets(step.ex)} onWeight={(w) => setSessionWeight(step.ex, w)} />
+          <CurrentCard exercise={exercises[step.ex]} step={step} total={totalSets(step.ex)} onWeight={(w) => setSessionWeight(step.ex, w)} onConfirmWeight={(w) => confirmWeight(step.ex, w)} />
 
           <div className="relative min-h-0 flex-1 overflow-hidden">
             <Eyebrow className="mb-1">Up next</Eyebrow>
@@ -197,7 +235,7 @@ export default function Session() {
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           {index > 0 && <Collapsed icon={ChevronUp}>{index} {index === 1 ? 'set' : 'sets'} completed</Collapsed>}
 
-          <CurrentCard exercise={exercises[step.ex]} step={step} total={totalSets(step.ex)} onWeight={(w) => setSessionWeight(step.ex, w)} />
+          <CurrentCard exercise={exercises[step.ex]} step={step} total={totalSets(step.ex)} onWeight={(w) => setSessionWeight(step.ex, w)} onConfirmWeight={(w) => confirmWeight(step.ex, w)} />
 
           {steps[index + 1] ? (
             <div className="shrink-0 rounded-lg border-theme bg-surface px-4 shadow-card">
@@ -222,7 +260,9 @@ export default function Session() {
         {done ? (
           <Button block icon={Check} onClick={finish}>Save Workout</Button>
         ) : (
-          <Button block icon={Check} onClick={completeSet}>Set Complete</Button>
+          <Button block icon={Check} onClick={completeSet} disabled={exercises[step.ex].needsWeight}>
+            Set Complete
+          </Button>
         )}
       </div>
 

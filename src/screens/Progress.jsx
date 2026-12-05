@@ -89,23 +89,20 @@ export default function Progress() {
         </div>
       </Card>
 
-      <Card className="mt-3 px-4 pb-2 pt-4">
-        <p className="font-medium">Strength Progress</p>
-        {lifts.length ? (
+      {/* Only shown once at least one weighted exercise has been logged */}
+      {lifts.length > 0 && (
+        <Card className="mt-3 px-4 pb-2 pt-4">
+          <p className="font-medium">Strength Progress</p>
           <div className="mt-2 divide-y divide-line">
             {lifts.map((l) => (
               <div key={l.name} className="flex min-h-control items-center justify-between text-sm">
                 <span className="text-muted">{l.name}</span>
-                <span className="font-medium tabular-nums">
-                  {l.diff > 0 ? `+${l.diff} lb` : `${l.last} lb`}
-                </span>
+                <span className="font-medium tabular-nums">{l.diff > 0 ? `+${l.diff} lb` : `${l.last} lb`}</span>
               </div>
             ))}
           </div>
-        ) : (
-          <p className="py-3 text-sm text-muted">Finish a workout to start tracking your lifts.</p>
-        )}
-      </Card>
+        </Card>
+      )}
 
       <div className="mt-3 flex items-center gap-3 rounded-lg bg-accent-soft p-4">
         <Award size={26} strokeWidth={1.25} className="text-ink/70" />

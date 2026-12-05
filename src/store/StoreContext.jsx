@@ -20,6 +20,13 @@ const freshData = () => ({ workouts: defaultWorkouts(), history: [], session: nu
 const todayKey = () => new Date().toLocaleDateString('en-CA')
 const defaultSettings = () => ({ weeklyGoal: 4, restTimer: false, restSeconds: 90 })
 
+// Has this exercise been logged before (in any workout)? Matched by id or name.
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+export const hasLogged = (history, exercise) =>
+  history.some((h) =>
+    h.exercises.some((e) => e.completedSets > 0 && (e.id === exercise.id || sameName(e.name, exercise.name))),
+  )
+
 const StoreContext = createContext(null)
 
 export function StoreProvider({ children }) {
@@ -61,7 +68,8 @@ export function StoreProvider({ children }) {
       setData((d) => {
         const w = d.workouts.find((x) => x.id === workoutId)
         if (!w) return d
-        const exercises = w.exercises.map((e) => ({ ...e }))
+        // First time doing an exercise → ask for a weight before its first set.
+        const exercises = w.exercises.map((e) => ({ ...e, needsWeight: !hasLogged(d.history, e) }))
         return {
           ...d,
           session: {
@@ -80,6 +88,13 @@ export function StoreProvider({ children }) {
     // One weight per exercise — applies to every one of its sets.
     setSessionWeight: (exIdx, weight) =>
       updateSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === exIdx ? { ...e, weight } : e)) })),
+
+    // Answer to the first-time prompt.
+    confirmWeight: (exIdx, weight) =>
+      updateSession((s) => ({
+        ...s,
+        exercises: s.exercises.map((e, i) => (i === exIdx ? { ...e, weight, needsWeight: false } : e)),
+      })),
 
     completeSet: () =>
       updateSession((s) => {
@@ -108,6 +123,7 @@ export function StoreProvider({ children }) {
           date: new Date().toISOString(),
           minutes: Math.max(1, Math.round((Date.now() - new Date(s.startedAt)) / 60000)),
           exercises: s.exercises.map((e, i) => ({
+            id: e.id,
             name: e.name,
             weight: e.weight,
             format: e.format,
@@ -115,10 +131,11 @@ export function StoreProvider({ children }) {
             completedSets: done.filter((st) => st.ex === i).length,
           })),
         }
+        const carried = (x) => (x && !x.needsWeight ? x.weight : undefined)
         const workouts = d.workouts.map((w) =>
           w.id !== s.workoutId
             ? w
-            : { ...w, exercises: w.exercises.map((e) => ({ ...e, weight: s.exercises.find((x) => x.id === e.id)?.weight ?? e.weight })) },
+            : { ...w, exercises: w.exercises.map((e) => ({ ...e, weight: carried(s.exercises.find((x) => x.id === e.id)) ?? e.weight })) },
         )
         // Finishing clears any manual pick so the rotation carries on from here.
         return { ...d, workouts, history: [entry, ...d.history], session: null, todayPick: null }

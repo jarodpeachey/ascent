@@ -6,6 +6,7 @@ const VARIANTS = {
   subtle: 'bg-surface-muted text-ink hover:brightness-95',
   ghost: 'bg-transparent text-ink hover:bg-surface-muted',
   danger: 'bg-transparent text-primary border-theme hover:bg-surface-muted',
+  inverse: 'bg-on-primary text-primary hover:brightness-95', // for use on primary-colored cards
 }
 
 // Every button is exactly one control height so it lines up with inputs.
