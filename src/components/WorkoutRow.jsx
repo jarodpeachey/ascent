@@ -1,8 +1,9 @@
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { estimateMinutes } from '../lib/workout.js'
 import { WorkoutThumb } from './WorkoutThumb.jsx'
 
-export function WorkoutRow({ workout, index, onClick }) {
+// selected: shows a check instead of the chevron (used in pickers).
+export function WorkoutRow({ workout, index, onClick, selected }) {
   return (
     <button type="button" onClick={onClick} className="flex w-full items-center gap-4 py-3 text-left transition active:opacity-60">
       <WorkoutThumb index={index} />
@@ -12,7 +13,13 @@ export function WorkoutRow({ workout, index, onClick }) {
           {workout.exercises.length} exercises · {estimateMinutes(workout)} min
         </p>
       </div>
-      <ChevronRight size={18} strokeWidth={1.5} className="text-muted" />
+      {selected ? (
+        <span className="grid size-7 place-items-center rounded-full bg-primary text-on-primary">
+          <Check size={16} strokeWidth={2.5} />
+        </span>
+      ) : (
+        <ChevronRight size={18} strokeWidth={1.5} className="text-muted" />
+      )}
     </button>
   )
 }

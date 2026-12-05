@@ -14,7 +14,10 @@ const load = (key, fallback) => {
   }
 }
 
-const freshData = () => ({ workouts: defaultWorkouts(), history: [], session: null })
+const freshData = () => ({ workouts: defaultWorkouts(), history: [], session: null, todayPick: null })
+
+// Local calendar date, e.g. "2026-12-05" — a manual pick only lasts for that day.
+const todayKey = () => new Date().toLocaleDateString('en-CA')
 const defaultSettings = () => ({ weeklyGoal: 4, restTimer: false, restSeconds: 90 })
 
 const StoreContext = createContext(null)
@@ -49,6 +52,9 @@ export function StoreProvider({ children }) {
     deleteWorkout: (id) => setData((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) })),
     resetWorkouts: () => setData((d) => ({ ...d, workouts: defaultWorkouts() })),
     clearHistory: () => setData((d) => ({ ...d, history: [] })),
+
+    // Override today's suggested workout (Home → Change).
+    pickToday: (workoutId) => setData((d) => ({ ...d, todayPick: { date: todayKey(), workoutId } })),
 
     // ----- workout session -----
     startSession: (workoutId) =>
@@ -114,14 +120,19 @@ export function StoreProvider({ children }) {
             ? w
             : { ...w, exercises: w.exercises.map((e) => ({ ...e, weight: s.exercises.find((x) => x.id === e.id)?.weight ?? e.weight })) },
         )
-        return { workouts, history: [entry, ...d.history], session: null }
+        // Finishing clears any manual pick so the rotation carries on from here.
+        return { ...d, workouts, history: [entry, ...d.history], session: null, todayPick: null }
       }),
   }
 
-  // Suggest the workout after the last one completed.
+  // Today's workout: a manual pick made today, otherwise the one after the last completed.
   const nextWorkout = useMemo(() => {
-    const { workouts, history } = data
+    const { workouts, history, todayPick } = data
     if (!workouts.length) return null
+    if (todayPick?.date === todayKey()) {
+      const picked = workouts.find((w) => w.id === todayPick.workoutId)
+      if (picked) return picked
+    }
     const lastIdx = history.length ? workouts.findIndex((w) => w.id === history[0].workoutId) : -1
     return workouts[(lastIdx + 1) % workouts.length]
   }, [data])
